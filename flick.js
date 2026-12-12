@@ -3,7 +3,13 @@
 const FlickUSB=(()=>{
   const outId=3, metaId=4, textId=6, POLL=0xf7, ACK=0xf8, QUERY=0xf4;
   const PREVIEW=0xb4, COMMIT=0xb3, META=255, INLINE=8112-12, NAV=INLINE-8;
-  const filters=[{vendorId:0x303a,productId:0x4005,usagePage:0xff00,usage:1}];
+  const filters=[{vendorId:0x303a,productId:0x4005}];
+  const WEB=0x57, WEB_CHUNK=0xfb;
+  function isEditor(d){
+    return d.vendorId===0x303a && d.productId===0x4005 &&
+      d.collections.some(c=>c.usagePage===0xff00 && c.usage===1 &&
+        c.outputReports?.some(r=>r.reportId===outId) && c.featureReports?.some(r=>r.reportId===metaId));
+  }
   const rand=()=>crypto.getRandomValues(new Uint32Array(1))[0]||1;
   const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   const u16=(p,i)=>p[i]|(p[i+1]<<8);
@@ -14,7 +20,7 @@ const FlickUSB=(()=>{
   }
   function report(view,id,length){
     let b=new Uint8Array(view.buffer,view.byteOffset,view.byteLength);
-    if(b.length===length+1 && b[0]===id)b=b.subarray(1);
+    if(b.length>length && b[0]===id)b=b.subarray(1,1+length);
     if(b.length!==length)throw Error('USBレポートの長さが一致しません。');
     return b;
   }
@@ -132,7 +138,22 @@ const FlickUSB=(()=>{
       this.fast=device.collections.some(c=>c.usagePage===0xff01 && c.featureReports?.some(r=>r.reportId===textId));
       this.id=0; this.sent=''; this.pending=null;this.keep=0; this.synced=false;
     }
-    send(p){return this.device.sendReport(outId,p)}
+    send(p){
+      if(this.priority){
+        p=p.slice();
+        if(p[0]<240){p[1]=p[0];p[0]=WEB_CHUNK}
+        else p[14]=WEB;
+      }
+      return this.device.sendReport(outId,p);
+    }
+    async release(){
+      this.invalidate();
+      if(this.priority){
+        const p=packet(POLL);p[7]=META;await this.send(p);
+      }else{
+        await this.send(packet(0xf1));await this.poll(0,0);
+      }
+    }
     async read(id=metaId){return report(await this.device.receiveFeatureReport(id),id,id===metaId?8:63)}
     async exchange(p,match){
       await this.send(p);
@@ -145,8 +166,11 @@ const FlickUSB=(()=>{
     }
     async handshake(){
       const p=packet(QUERY,rand());
-      const r=await this.exchange(p,b=>b[7]===0xb1 && b.slice(0,4).every((v,i)=>v===p[1+i]));
-      if(!r || (r[4]&48)!==48)throw Error('Flick Kana を確認できません。Macの受信アプリを終了して、再接続してください。');
+      p[14]=WEB;
+      const match=b=>b[7]===0xb1 && b.slice(0,4).every((v,i)=>v===p[1+i]);
+      const r=await this.exchange(p,match)||await this.exchange(p,match);
+      if(!r || (r[4]&48)!==48)throw Error('端末から応答がありません。USBをつなぎ直してください。');
+      this.priority=r[5]===WEB;
     }
     async poll(owner,seen){
       const p=packet(POLL,owner,seen);p[7]=META;put(p,8,rand(),3);p[11]=0x71;p[12]=owner?0x72:0;
@@ -162,7 +186,12 @@ const FlickUSB=(()=>{
         for(let off=0;off<len;off+=55){
           const req=packet(0xf9,owner,seq);req[7]=off;req[8]=draft?0x72:0;
           await this.send(req);
-          const chunk=await this.read(textId);
+          let chunk;
+          try{chunk=await this.read(textId)}
+          catch(e){
+            if(this.device.opened===false)throw e;
+            this.fast=false;return this.poll(owner,seen);
+          }
           if(!req.slice(1,8).every((v,i)=>v===chunk[i]) || chunk[7]!==Math.min(55,len-off))return {};
           bytes.set(chunk.subarray(8,8+chunk[7]),off);
         }
@@ -209,5 +238,5 @@ const FlickUSB=(()=>{
           r.slice(0,4).every((v,i)=>v===((job.token>>>(8*i))&255)) && u16(r,4)===job.crc));
     }
   }
-  return {Link,Editor,draw,filters,packet,crc,compress,frame};
+  return {Link,Editor,draw,filters,isEditor,packet,crc,compress,frame};
 })();

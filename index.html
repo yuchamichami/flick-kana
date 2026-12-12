@@ -5,106 +5,63 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>Flick Kana — フリック入力体験</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect fill='%23574ce8' width='40' height='40' rx='12'/%3E%3Cpath d='M10 28L28 10M12 10H28V26' fill='none' stroke='white' stroke-width='5'/%3E%3C/svg%3E">
+<title>Flick Kana</title>
+<link rel="icon" href="data:,">
 <style>
-*{box-sizing:border-box}body{--ink:#222237;--purple:#574ce8;--fg:#66667c;margin:0;color:var(--ink);background:#f6f6fb;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;-webkit-font-smoothing:antialiased}
-button,textarea{font:inherit;color:inherit}button{display:inline-flex;gap:8px;align-items:center;justify-content:center;cursor:pointer;border:none;background:none;padding:10px 14px;border-radius:11px;font-weight:600;font-size:14px;transition:background .16s,transform .16s}
-button:hover:not(:disabled){background:#ebeaf6}button:disabled{color:#a1a1b3;cursor:default}button:active:not(:disabled){transform:scale(.97)}:focus-visible{outline:3px solid #928af4;outline-offset:3px}
-svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-header,.bar,.foot,nav,.brand,.tools,.status{display:flex;align-items:center}header,.bar,.foot{justify-content:space-between}
-main{width:min(100% - 72px,1016px);margin:auto;padding-bottom:24px}
-header{height:88px;border-bottom:1px solid #e2e2ec}
-.brand{gap:12px;font-size:23px;font-weight:760;letter-spacing:-.8px}
-.logo{width:37px;height:37px;background:var(--purple);border-radius:12px;display:grid;place-items:center;color:white}
-.logo svg{width:26px;height:26px;stroke-width:2.6}
-nav{gap:24px}.status{gap:9px;color:var(--fg);font-size:13px;font-weight:550}
-.status:before{content:"";width:8px;height:8px;border-radius:50%;background:#aaaabc;box-shadow:0 0 0 4px #e9e9f1}
-[data-state=ready] .status:before{background:#12a875;box-shadow:0 0 0 4px #dbf4ec}
-[data-state=sleep] .status:before,[data-state=paused] .status:before{background:#e6a536;box-shadow:0 0 0 4px #fff0d5}
-#guide{font-size:13px;border:1px solid #dcdde8;background:#fff9}#guide:hover{background:white}
-.hero{display:flex;align-items:center;position:relative;isolation:isolate;overflow:hidden;padding:40px 0 43px;min-height:316px}
-.intro{z-index:1}
-h1,h2,p{margin:0}h1{font-size:clamp(36px,4.3vw,54px);font-weight:750;line-height:1.35;letter-spacing:-.055em}
-h1 em{font-style:normal;color:var(--purple)}
-.intro p{font-size:15px;line-height:1.85;color:var(--fg);margin:12px 0 24px}
-.primary{font-size:15px;gap:12px;color:white;background:var(--purple);padding:0 24px;min-height:52px;border-radius:15px;box-shadow:0 5px 10px #574ce81c,0 2px 3px #2819bf22}
-.primary:hover:not(:disabled){background:#4439d5}
-.primary svg{width:21px;height:21px}.primary:disabled{color:#eeedff;background:#8f86f1}
-.on,.connected .off{display:none}.connected .on{display:inline}
-.scene{position:absolute;top:50%;right:0;transform:translateY(-50%);height:330px;width:438px;pointer-events:none}
-.scene:before{content:"";position:absolute;inset:0;background:radial-gradient(#c5c3eb 1.1px,transparent 1.3px) 0 0/15px 15px;mask-image:radial-gradient(ellipse,#000 26%,transparent 75%)}
-.cord{position:absolute;left:14px;top:188px;width:277px;height:154px;stroke-width:10;stroke:#fefeff;filter:drop-shadow(1px 2px 1.4px #a5a6bf)}
-.device{position:absolute;top:44px;right:92px;transform:rotate(9deg);width:235px;height:235px;padding:13px;border:1px solid #dedfe7;border-radius:26px;background:linear-gradient(140deg,#fff,#eeeef4);box-shadow:inset 1px 1px 2px white,0 2px #e4e5ec,0 4px #d6d7e0,0 6px #c6c8d4,0 7px 2px #acacbc,3px 10px 6px #46456e26,6px 22px 30px #302d6130}
-.device:after{content:"";position:absolute;bottom:-24px;left:calc(50% - 13px);width:26px;height:18px;background:linear-gradient(90deg,#dddde4,#fff 28%,#ececf2);box-shadow:1px 2px 2px #bfc0d2;border-radius:2px 2px 6px 6px}
-.display{background:linear-gradient(145deg,#29292f,#101013 72%);border-radius:15px;height:100%;box-shadow:inset 0 1px 4px #000;position:relative;color:#fff;padding:11px 13px}
-.display:before{content:"USB  ▰";display:block;text-align:right;font-size:7px;color:#c4c4ca;margin-bottom:6px;letter-spacing:.3px}
-.display .sample{display:flex;align-items:center;justify-content:space-between;font-size:13px;background:#36363b;padding:5px 7px 5px 10px;border-radius:13px}
-.sample b{display:grid;place-items:center;width:16px;height:16px;font:bold 14px/1 sans-serif;color:#18171c;background:white;border-radius:50%}
-.choices{font-size:9px;padding:10px 4px;color:#dedee6;display:flex;justify-content:space-between}
-.keys{display:grid;grid-template-columns:repeat(5,1fr);grid-auto-rows:25px;gap:4px}
-.keys i{display:grid;place-items:center;border-radius:6px;font-size:13px;font-style:normal;background:#49494e}
-.keys i:nth-child(5n+1),.keys i:nth-child(5n),.keys i:nth-last-child(-n+4){background:#34343a;font-size:9px}
-.keys i:nth-child(15){grid-row:3/span 2;grid-column:5;font-size:16px}
-.keys i:nth-child(18){background:#49494e;font-size:13px}
-.keys i:nth-child(3){background:#8379ff;box-shadow:0 0 11px #766af299}
-.spark{position:absolute;right:27px;top:78px;width:50px;height:48px;stroke:#6a61eb;stroke-width:4}
-.editor{background:white;border:1px solid #e4e4ed;border-radius:24px;box-shadow:0 6px 28px #38366b08,0 2px 4px #3c396006;overflow:hidden}
-.editor:focus-within{border-color:#c3bffc;box-shadow:0 0 0 3px #655ae311}
-.bar{margin:0 27px;min-height:72px;border-bottom:1px solid #ededf3;gap:12px}
-.bar h2{font-size:16px;display:flex;align-items:center;gap:10px}.bar h2 svg{color:var(--purple);width:21px;height:21px}
-.tools{margin-right:-9px;gap:3px}.tools button{font-size:13px;padding:9px 12px;color:#646479}.tools button:disabled{color:#aaaabb}
-#paper{display:block;resize:none;border:none;outline:none;width:100%;background:none;padding:23px 30px;font-weight:450;font-size:clamp(25px,2.6vw,35px);line-height:1.68;letter-spacing:.02em;min-height:215px;height:clamp(215px,31vh,445px);caret-color:var(--purple)}
-#paper::placeholder{color:#a09fb3;font-size:.78em;letter-spacing:0}
-.foot{gap:16px;min-height:50px;padding:0 28px 12px;color:var(--fg);font-size:13px;line-height:1.7}
-.counter{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:12px}.counter b{font-size:15px;margin-right:4px;color:var(--ink)}
-#mode,#toast{font-size:12px;color:var(--purple);font-weight:550}
-footer{display:flex;align-items:center;gap:7px;font-size:12px;color:#72728a;justify-content:center;margin-top:21px;line-height:1.7}footer svg{width:15px;height:15px;flex:none}
-dialog{border:1px solid #e4e4ed;border-radius:23px;padding:30px;width:min(440px,92vw);color:var(--ink);box-shadow:0 24px 60px #201c4326}
-dialog::backdrop{background:#18173855;backdrop-filter:blur(3px)}
-dialog h2{font-size:20px;margin-bottom:14px}dialog p,dialog li{font-size:14px;line-height:1.85;margin-bottom:9px}dialog ol{padding-left:22px}
-dialog p{color:var(--fg)}dialog .actions{display:flex;justify-content:flex-end;margin-top:22px;gap:15px}dialog .primary{min-height:41px;padding:0 19px;border-radius:12px;font-size:14px}
-.connected .scene{display:none}.connected .hero{padding:23px 0;min-height:0}.connected .intro{display:flex;gap:12px;align-items:center;justify-content:space-between;width:100%}.connected .intro p{margin:0}.connected .intro .primary{font-size:13px;min-height:42px;border:1px solid #d8d8e5;background:white;color:var(--ink);padding:0 14px;box-shadow:none}.connected #paper{height:max(300px,calc(100dvh - 405px))}
-@media(max-width:950px){.scene{right:-56px;transform:translateY(-50%) scale(.87)}.hero{min-height:284px}.intro p{font-size:14px}}
-@media(max-width:760px){main{width:calc(100% - 36px)}header{height:74px}.brand{gap:7px;font-size:19px}.logo{width:30px;height:30px;border-radius:9px}.logo svg{width:22px;height:22px}nav{gap:16px}.scene{right:-113px;transform:translateY(-50%) scale(.64)}.hero{min-height:252px;padding:24px 0}.intro p{max-width:60%;font-size:13px}.connected .intro p{max-width:65%}.bar{margin:0 18px;min-height:60px}.tools button{font-size:12px;padding:9px 7px}.foot{padding:4px 20px 13px;font-size:12px}#paper{padding:16px 20px}.editor{border-radius:18px}}
-@media(max-width:620px){.scene{display:none}.intro p{max-width:none;margin:10px 0 18px}.hero{min-height:0;padding:29px 0}.intro h1{font-size:clamp(23px,6.8vw,33px)}#guide{border:0;background:none;font-size:0;gap:0;padding:4px}.status{font-size:11px}nav{gap:8px}.primary{min-height:46px}.tools button{gap:4px}.bar h2{font-size:14px;gap:6px}.bar h2 svg{display:none}#toast{position:fixed;bottom:12px;left:16px;background:#fff;border-radius:8px}.foot{font-size:11px}.connected .intro p{max-width:58%}.connected .intro .primary{padding:0 10px}.connected .intro .primary svg{display:none}}
+:root{color-scheme:light;--ink:#1e1e1e;--sub:#696969;--line:#e5e5e5;--paper:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.6 system-ui,"Hiragino Sans","Yu Gothic",sans-serif}
+main{margin:auto;width:min(900px,90%);height:100vh;height:100dvh;display:flex;flex-direction:column;padding:clamp(0px,3vh,36px) 0}
+header,footer,.actions{display:flex;align-items:center;gap:18px}
+header,footer{flex:none;padding:18px 0}
+header{border-bottom:1px solid var(--line)}
+h1{font-size:18px;font-weight:630;letter-spacing:-.035em;margin:0 auto 0 0;white-space:nowrap}
+button{font:inherit;cursor:pointer;background:none;border:0;padding:7px 0;color:inherit}
+button:disabled{opacity:.36;cursor:default}
+button:not(:disabled):hover{text-decoration:underline;text-underline-offset:4px}
+button:focus-visible{outline:2px solid #3078d5;outline-offset:4px}
+#connect,#erase{background:var(--ink);color:var(--paper);font-weight:550;border-radius:8px;padding:9px 17px;white-space:nowrap;line-height:1.5}
+#connect:not(:disabled):hover,#erase:hover{opacity:.8;text-decoration:none}
+.connected #connect{background:transparent;border:1px solid var(--line);color:var(--ink);padding:8px 16px}
+#state,#note,footer,dialog form{color:var(--sub);font-size:13px}
+body[data-state=ready] #state{color:#19744b}
+#note:not(:empty){padding-top:12px}
+textarea{border:0;outline:none;resize:none;background:none;color:inherit;font:inherit;font-size:clamp(21px,2.2vw,30px);line-height:1.8;letter-spacing:.012em;flex:1;min-height:0;width:100%;padding:clamp(22px,5vh,54px) 0;caret-color:var(--ink)}
+textarea::placeholder{color:#aaa;opacity:1}
+footer{border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+#toast{flex:1}
+.actions{gap:24px}
+dialog{color:var(--ink);border:1px solid var(--line);border-radius:12px;background:var(--paper);padding:24px;width:min(360px,90vw)}
+dialog::backdrop{background:#0003}
+dialog p{margin:0 0 20px;font-weight:550;font-size:16px}
+form{justify-content:flex-end}
+@media (max-width:520px){header,footer{gap:10px;padding:14px 0}h1{font-size:16px}.actions{gap:16px}#connect{padding:8px 12px;font-size:13px}#state{font-size:12px}}
 </style>
 </head>
-<body data-state="idle">
+<body>
 <main>
-<header>
-<div class="brand"><span class="logo"><svg viewBox="0 0 24 24"><path d="M4 19c7 0 11-5 14-14m-8 3 8-3 2 8"/></svg></span>Flick Kana</div>
-<nav><span class="status" role="status" id="state">未接続</span><button id="guide" aria-label="使い方"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4 2.9c-1 .4-1 1.1-1 1.7M12 17h.01"/></svg>使い方</button></nav>
-</header>
-<section class="hero">
-<div class="intro">
-<h1 class="off">フリックで、書いてみよう<em>。</em></h1>
-<p class="off">USBで端末をつなぐと、指先で打った文字がここに映ります。</p>
-<p class="on">Flick Kana で入力できます。<span id="mode"></span></p>
-<button id="connect" class="primary"><svg viewBox="0 0 24 24"><path d="M12 21V3m-3 3 3-3 3 3M12 17l-7-6V8m7 6 7-5V6"/><circle cx="5" cy="8" r="1.6" fill="currentColor"/><path d="M17.5 4h3v3h-3z" fill="currentColor"/><circle cx="12" cy="20" r="1.6" fill="currentColor"/></svg><span class="off">USBで接続</span><span class="on">接続を解除</span></button>
-</div>
-<div class="scene" aria-hidden="true">
-<svg class="cord" viewBox="0 0 277 154"><path d="M204 79c-8 64-49 54-98 45s-78 22-76 71"/></svg>
-<div class="device"><div class="display"><div class="sample">こんにちは<b>↑</b></div><div class="choices"><span>こんにちは</span><span>コンニチハ</span><span>今日は</span></div>
-<div class="keys"><i>→</i><i>あ</i><i>か</i><i>さ</i><i>⌫</i><i>↶</i><i>た</i><i>な</i><i>は</i><i>空白</i><i>ABC</i><i>ま</i><i>や</i><i>ら</i><i>↵</i><i>123</i><i>小゛</i><i>わ</i><i>、。?!</i></div></div></div>
-<svg class="spark" viewBox="0 0 52 52"><path d="M6 19 13 5M16 27 38 13M23 37l17-1"/></svg>
-</div>
-</section>
-<section class="editor">
-<div class="bar"><h2><svg viewBox="0 0 24 24"><path d="M20 13v5a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h5M9 15l1-4 8-8a2.1 2.1 0 0 1 3 3l-8 8-4 1z"/></svg>入力メモ</h2>
-<div class="tools"><span role="status" id="toast"></span><button id="copy" disabled><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2.3"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/></svg>コピー</button><button id="clear" disabled><svg viewBox="0 0 24 24"><path d="M3 6h18M6 6l1 14h10l1-14M9 6V3h6v3m-5 4v6m4-6v6"/></svg>消去</button></div></div>
-<textarea id="paper" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="入力メモ" placeholder="ここに文字が表示されます"></textarea>
-<div class="foot"><span role="status" id="note">端末をつながず、PCのキーボードでも試せます。</span><span class="counter"><b id="count">0</b> 文字</span></div>
-</section>
-<footer><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>入力内容は外部に送信されません。タブを閉じる前にコピーしてください。</footer>
+  <header>
+    <h1>Flick Kana</h1>
+    <span id="state" role="status">未接続</span>
+    <button type="button" id="connect">USBで接続</button>
+  </header>
+  <div id="note" role="status"></div>
+  <textarea id="paper" aria-label="本文" placeholder="ここに入力" spellcheck="false" autocomplete="off" autocorrect="off" autofocus></textarea>
+  <footer>
+    <span><span id="count">0</span> 文字</span>
+    <span id="mode"></span>
+    <span id="toast" role="status"></span>
+    <div class="actions">
+      <button type="button" id="copy" disabled>コピー</button>
+      <button type="button" id="clear" disabled>消去</button>
+    </div>
+  </footer>
 </main>
-<dialog id="help" aria-labelledby="how"><h2 id="how">Flick Kana の使い方</h2>
-<ol><li>ほかの受信アプリや体験タブを閉じ、データ通信対応のUSBケーブルで端末をPCにつなぎます。</li>
-<li>PC版Chromeで「USBで接続」を押し、「Flick Kana USB」を選びます。</li>
-<li>端末をタップして起こし、「がっこう」と入力。「学校」を選んで「です」と続けてみてください。</li>
-<li>白い ↑ を一度押すと、このページで確定します。接続前に打った下書きも ↑ で取り込めます。</li></ol>
-<p>入力メモにカーソルがある間だけ、本文を端末と同期します。ほかのアプリへ入力したいときは、接続を解除して受信アプリを開いてください。</p>
-<div class="actions"><button class="primary" onclick="this.closest('dialog').close()">閉じる</button></div></dialog>
-<dialog id="confirm" aria-labelledby="confirm-title"><h2 id="confirm-title">入力メモを消去しますか？</h2><p>このページに入力した文章がすべて消えます。</p><div class="actions"><button onclick="this.closest('dialog').close()">キャンセル</button><button id="erase" class="primary">消去する</button></div></dialog>
-<script src="flick.js"></script><script src="app.js"></script>
-</body></html>
+<dialog id="confirm" aria-labelledby="question">
+  <p id="question">本文をすべて消去しますか？</p>
+  <form method="dialog" class="actions"><button autofocus>キャンセル</button><button type="button" id="erase">消去</button></form>
+</dialog>
+<script src="flick.js?v=2"></script>
+<script src="app.js?v=2"></script>
+</body>
+</html>

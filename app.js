@@ -13,7 +13,25 @@ function toast(text){
   toastTimer=setTimeout(()=>$('toast').textContent='',2400);
 }
 function status(kind,label,note){
-  document.body.dataset.state=kind;$('state').textContent=label;message(note);
+  document.body.dataset.state=kind;$('state').textContent=label;message(note||'');
+  $('connect').textContent=current?'切断':'USBで接続';
+}
+function focusPaper(){
+  if(!document.hidden&&!$('confirm').open&&document.activeElement===document.body)area.focus({preventScroll:true});
+}
+window.addEventListener('focus',focusPaper);
+window.addEventListener('pageshow',focusPaper);
+document.addEventListener('visibilitychange',focusPaper);
+document.addEventListener('selectionchange',()=>{if(document.activeElement===area)selection()});
+// Only one document from this origin may own a device at a time.
+async function claim(){
+  if(!navigator.locks)return ()=>{};
+  return new Promise((resolve,reject)=>{
+    navigator.locks.request('flick-kana-usb',{ifAvailable:true},lock=>{
+      if(!lock){reject(Error('別のタブで接続中です。そちらで切断してください。'));return}
+      return new Promise(release=>resolve(release));
+    }).catch(reject);
+  });
 }
 function active(){
   return !document.hidden && document.hasFocus() && document.activeElement===area &&
@@ -41,11 +59,11 @@ async function receive(session){
     const start=performance.now();
     if(!active()){
       if(!paused){
-        paused=true;link.invalidate();await link.send(FlickUSB.packet(0xf1));
-        await link.poll(0,0);
+        paused=true;await link.release();
+        if(current!==session)return;
+        status('paused','一時停止','本文をクリックすると再開します。');
       }
-      status('paused','一時停止','入力欄にカーソルを置くと再開します。');
-      await wait(90); continue;
+      await wait(40); continue;
     }
     paused=false;
     selection();
@@ -56,12 +74,12 @@ async function receive(session){
     if(!r){
       if(++missed>=3){
         link.invalidate();
-        status('sleep','端末待ち','端末をタップしてキー画面を開いてください。Macの受信アプリは終了してください。');
+        if(missed===3)status('sleep','端末待ち','端末をタップしてキー画面を開いてください。');
       }
       await wait(missed>2?130:14);continue;
     }
     missed=0;
-    if(document.body.dataset.state!=='ready')status('ready','USB 接続中','入力中の文字がここに映ります。端末の ↑ で確定できます。');
+    if(document.body.dataset.state!=='ready')status('ready','接続済み');
     if(r.seq){
       const ok=model.apply(r.word,r.draft,r.seq);
       if(ok)session.seen=r.draft?r.seq:0;
@@ -74,7 +92,7 @@ async function receive(session){
       const key=JSON.stringify([owner,base.start,base.value.slice(Math.max(0,base.start-1500),base.start+64),page]);
       await link.mirror(key,()=>FlickUSB.draw(base,owner,page),ready);
     }
-    await wait(Math.max(0,(link.pending?1:14)-(performance.now()-start)));
+    await wait(Math.max(0,(link.pending?1:10)-(performance.now()-start)));
   }
 }
 async function closeLink(note){
@@ -84,43 +102,46 @@ async function closeLink(note){
   if(prev){
     try{await prev.task}catch{}
     if(prev.device.opened){
-      try{await prev.link.send(FlickUSB.packet(0xf1));await prev.link.poll(0,0)}catch{}
+      try{await prev.link.release()}catch{}
       try{await prev.device.close()}catch{}
     }
+    prev.unlock();
   }
   document.body.classList.remove('connected');
-  status('idle','未接続',note||'端末をつながず、PCのキーボードでも試せます。');
+  status('idle','未接続',note);
   busy=false;$('connect').disabled=false;
 }
 async function connect(){
   if(busy)return;
-  if(current){await closeLink('接続を解除しました。入力した文章はこのページに残っています。');return}
-  if(!hid||!isSecureContext){message('PC版Chromeで、HTTPSまたはlocalhostのページを開いてください。');$('help').showModal();return}
+  if(current){await closeLink();return}
+  if(!hid||!isSecureContext){message('USB接続にはPC版Chromeでこのページを開いてください。');return}
   busy=true;$('connect').disabled=true;
-  let device;
+  let device,unlock;
   try{
+    status('choosing','選択中','「Flick Kana USB」を選択してください。');
     const list=await hid.requestDevice({filters:FlickUSB.filters});
-    const editors=list.filter(d=>d.vendorId===0x303a && d.productId===0x4005 &&
-      d.collections.some(c=>c.usagePage===0xff00 && c.usage===1 &&
-        c.outputReports.some(r=>r.reportId===3) && c.featureReports.some(r=>r.reportId===4)));
-    if(!list.length){message('接続をキャンセルしました。');return}
-    if(editors.length!==1)throw Error('Flick Kana USB の本文用インターフェースを1台だけ選んでください。');
+    const editors=list.filter(FlickUSB.isEditor);
+    if(!list.length){status('idle','未接続','端末が見つからない場合は、データ通信対応のUSBケーブルを確認してください。');return}
+    if(editors.length!==1)throw Error('本文用の接続先が見つかりません。Flick Kana USBを1台だけつないでください。');
+    status('connecting','接続中');
+    unlock=await claim();
     device=editors[0];
     await device.open();
     const link=new FlickUSB.Link(device);
     await link.handshake();
     reset();
-    const session={device,link,seen:0};
+    const session={device,link,seen:0,unlock};
     current=session;
     document.body.classList.add('connected');
-    status('sleep','接続を確認中','端末を起こしてキー画面を開いてください。');
+    status('sleep','接続中');
     area.focus({preventScroll:true});
     session.task=receive(session);
     session.task.catch(()=>{if(current===session)closeLink('USB通信が中断されました。接続し直してください。')});
   }catch(err){
     if(device?.opened)await device.close().catch(()=>{});
+    unlock?.();
     status('idle','未接続',err.name==='NotAllowedError'?'接続が許可されませんでした。':
-      err.name==='Error'?err.message:'接続できませんでした。PC版Chromeで受信アプリを終了し、再度お試しください。');
+      err.name==='Error'?err.message:'USB接続に失敗しました（'+err.name+'）。端末をつなぎ直してください。');
   }finally{busy=false;$('connect').disabled=false}
 }
 $('connect').onclick=connect;
@@ -128,7 +149,7 @@ hid?.addEventListener('disconnect',e=>{if(current?.device===e.device)closeLink('
 window.addEventListener('pagehide',()=>{if(current)closeLink()});
 window.addEventListener('blur',()=>{generation++;if(current)current.link.invalidate()});
 document.addEventListener('visibilitychange',()=>{generation++;if(current)current.link.invalidate()});
-$('guide').onclick=()=>$('help').showModal();
+$('confirm').addEventListener('close',()=>area.focus());
 $('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(area.value);toast('コピーしました')}
   catch{toast('コピーできませんでした。本文を選択してコピーしてください。')}
@@ -142,5 +163,5 @@ $('erase').onclick=()=>{
   if(!model.live){area.value='';reset()}
   $('confirm').close();area.focus();
 };
-count();
+count();focusPaper();
 if(!hid||!isSecureContext)message('USB接続にはPC版ChromeとHTTPSまたはlocalhostが必要です。');
