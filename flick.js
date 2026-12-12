@@ -221,7 +221,7 @@ const FlickUSB=(()=>{
       const job=this.pending;
       if(!job)return;
       // Bound each batch so a long line never monopolizes the text poll.
-      const until=performance.now()+7;
+      const until=performance.now()+3.5;
       do{
         if(!active())return;
         await this.send(job.parts[job.index++]);

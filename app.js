@@ -2,6 +2,7 @@
 const $=id=>document.getElementById(id), area=$('paper');
 const model=new FlickUSB.Editor(area), hid=navigator.hid;
 let current=null, busy=false, composing=false, generation=0, toastTimer;
+let suspended=false;
 const count=()=>{
   $('count').textContent=Array.from(area.value).length.toLocaleString('ja-JP');
   $('copy').disabled=$('clear').disabled=!area.value;
@@ -34,7 +35,7 @@ async function claim(){
   });
 }
 function active(){
-  return !document.hidden && document.hasFocus() && document.activeElement===area &&
+  return !suspended && !document.hidden && document.hasFocus() && document.activeElement===area &&
     !composing && area.selectionStart===area.selectionEnd;
 }
 function reset(){
@@ -63,7 +64,7 @@ async function receive(session){
         if(current!==session)return;
         status('paused','一時停止','本文をクリックすると再開します。');
       }
-      await wait(40); continue;
+      await wait(35); continue;
     }
     paused=false;
     selection();
@@ -76,7 +77,7 @@ async function receive(session){
         link.invalidate();
         if(missed===3)status('sleep','端末待ち','端末をタップしてキー画面を開いてください。');
       }
-      await wait(missed>2?130:14);continue;
+      await wait(missed>2?55:10);continue;
     }
     missed=0;
     if(document.body.dataset.state!=='ready')status('ready','接続済み');
@@ -92,24 +93,29 @@ async function receive(session){
       const key=JSON.stringify([owner,base.start,base.value.slice(Math.max(0,base.start-1500),base.start+64),page]);
       await link.mirror(key,()=>FlickUSB.draw(base,owner,page),ready);
     }
-    await wait(Math.max(0,(link.pending?1:10)-(performance.now()-start)));
+    await wait(Math.max(0,(link.pending?1:6)-(performance.now()-start)));
   }
 }
 async function closeLink(note){
   const prev=current;
   current=null;reset();
   busy=true;$('connect').disabled=true;
-  if(prev){
-    try{await prev.task}catch{}
-    if(prev.device.opened){
-      try{await prev.link.release()}catch{}
-      try{await prev.device.close()}catch{}
+  // A pending WebHID read can outlive a cable pull. It must not lock the UI.
+  const finish=job=>Promise.race([Promise.resolve().then(job).catch(()=>{}),wait(180)]);
+  try{
+    if(prev){
+      await finish(()=>prev.task);
+      if(prev.device.opened){
+        await finish(()=>prev.link.release());
+        await finish(()=>prev.device.close());
+      }
     }
-    prev.unlock();
+  }finally{
+    prev?.unlock();
+    document.body.classList.remove('connected');
+    status('idle','未接続',note);
+    busy=false;$('connect').disabled=false;
   }
-  document.body.classList.remove('connected');
-  status('idle','未接続',note);
-  busy=false;$('connect').disabled=false;
 }
 async function connect(){
   if(busy)return;
@@ -131,7 +137,7 @@ async function connect(){
     await link.handshake();
     reset();
     const session={device,link,seen:0,unlock};
-    current=session;
+    current=session;suspended=false;
     document.body.classList.add('connected');
     status('sleep','接続中');
     area.focus({preventScroll:true});
@@ -147,8 +153,14 @@ async function connect(){
 $('connect').onclick=connect;
 hid?.addEventListener('disconnect',e=>{if(current?.device===e.device)closeLink('USBが外れました。本文はそのままです。')});
 window.addEventListener('pagehide',()=>{if(current)closeLink()});
-window.addEventListener('blur',()=>{generation++;if(current)current.link.invalidate()});
-document.addEventListener('visibilitychange',()=>{generation++;if(current)current.link.invalidate()});
+function pause(){
+  suspended=true;generation++;
+  if(current)current.link.invalidate();
+}
+window.addEventListener('blur',pause);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+area.addEventListener('pointerdown',()=>{suspended=false});
+area.addEventListener('focus',()=>{if(document.hasFocus())suspended=false});
 $('confirm').addEventListener('close',()=>area.focus());
 $('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(area.value);toast('コピーしました')}
